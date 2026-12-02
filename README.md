@@ -25,13 +25,16 @@ api-radar/
 
 ## 支持的 HTTP 客户端
 
-- [x] Spring RestTemplate（注入 `ClientHttpRequestInterceptor`）
+- [x] Spring RestTemplate（Spring 5.3 / 6.x 均已验证：注入 `ClientHttpRequestInterceptor`）
 - [x] Apache HttpClient 4（拦截 `HttpRequestExecutor.execute`）
-- [x] Apache HttpClient 5（拦截 `org.apache.hc.core5.http.impl.io.HttpRequestExecutor.execute`）
-- [x] OkHttp 3/4（`OkHttpClient.Builder.build()` 注入 network interceptor）
-- [x] JDK HttpClient 11+（拦截 `jdk.internal.net.http.HttpClientImpl.send`）
+- [~] Apache HttpClient 5（代码已接入，未做端到端验证）
+- [~] OkHttp 3/4（代码已接入，当前版本未成功采集，待修复）
+- [~] JDK HttpClient 11+（代码已接入；受 bootstrap 类加载器限制，需要额外 JVM 参数，待验证）
 - [ ] Spring WebClient（未实现）
 - [ ] Feign（未实现）
+
+> RestTemplate 的 response body 会被拦截器整段读入内存后再交还业务；如需避免大响应占用内存，
+> 可在设置页配置 `skipBodyOverBytes`，超过阈值的响应只记录元数据、不读取 body。
 
 ## 构建与运行
 

@@ -59,8 +59,15 @@ public final class RadarInterceptorFactory {
                         cl.loadClass("org.springframework.http.client.ClientHttpRequestExecution");
                 Class<?> responseIface =
                         cl.loadClass("org.springframework.http.client.ClientHttpResponse");
-                Class<?> httpStatusCodeCls =
-                        cl.loadClass("org.springframework.http.HttpStatusCode");
+
+                // Spring 6 用 HttpStatusCode（接口），Spring 5 用 HttpStatus（枚举）。
+                // 两者都有 public int value()，优先按 Spring 6 解析，找不到再回退 Spring 5。
+                Class<?> statusCodeCls;
+                try {
+                    statusCodeCls = cl.loadClass("org.springframework.http.HttpStatusCode");
+                } catch (ClassNotFoundException spring5) {
+                    statusCodeCls = cl.loadClass("org.springframework.http.HttpStatus");
+                }
 
                 httpRequestGetMethod = httpRequestIface.getMethod("getMethod");
                 httpRequestGetURI = httpRequestIface.getMethod("getURI");
@@ -70,7 +77,7 @@ public final class RadarInterceptorFactory {
                 responseGetHeaders = responseIface.getMethod("getHeaders");
                 responseGetBody = responseIface.getMethod("getBody");
                 responseClose = responseIface.getMethod("close");
-                statusCodeValue = httpStatusCodeCls.getMethod("value");
+                statusCodeValue = statusCodeCls.getMethod("value");
             } catch (Throwable t) {
                 throw new IllegalStateException("API Radar: failed to resolve Spring interfaces", t);
             }
