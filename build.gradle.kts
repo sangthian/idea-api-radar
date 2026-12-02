@@ -1,5 +1,5 @@
 plugins {
-    kotlin("jvm") version "2.3.0" apply false
+    kotlin("jvm") version "1.9.24" apply false
 }
 
 allprojects {

@@ -1,9 +1,9 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     id("java")
     kotlin("jvm")
-    id("org.jetbrains.intellij.platform") version "2.16.0"
+    id("org.jetbrains.intellij.platform") version "2.1.0"
 }
 
 val pluginGroup: String by project
@@ -24,19 +24,15 @@ repositories {
 }
 
 dependencies {
+    // 目标平台固定为 IntelliJ IDEA Community 2023.3.2（build 233）。
+    // 只依赖社区版即可：插件仅使用 platform + com.intellij.java 的公开 API。
     intellijPlatform {
-        intellijIdea(platformVersion)
+        intellijIdeaCommunity(platformVersion)
         bundledPlugin("com.intellij.java")
-        // instrumentationTools() 已在 2.x 后期版本移除，无需显式声明
     }
-
-    // Agent jar 只作为资源（processResources 复制），不作为 classpath 依赖，
-    // 避免被打到 plugin/lib/ 下产生重复
 
     // JSON 解析（轻量，避免引入 Jackson 等大库与 IDE 内嵌冲突）
     implementation("com.google.code.gson:gson:2.11.0")
-
-    // JDK 的 tools.jar / Attach API：IDEA 自带 JBR 已包含 jdk.attach 模块，无需额外依赖
 }
 
 intellijPlatform {
@@ -44,16 +40,8 @@ intellijPlatform {
         name = "API Radar"
         version = pluginVersion
         ideaVersion {
+            // 2023.3.2 = 233.*；不设置 untilBuild，表示对更高版本保持兼容
             sinceBuild = pluginSinceBuild
-            untilBuild = provider { null }  // 兼容更新版本
-        }
-        // description / changeNotes / vendor 以 plugin.xml 为准（构建会自动读取 META-INF/plugin.xml）。
-        // 这里仅保留 IntelliJ Gradle 必填的最小信息，避免双源不一致。
-    }
-
-    pluginVerification {
-        ides {
-            recommended()
         }
     }
 }
@@ -63,14 +51,15 @@ java {
     targetCompatibility = JavaVersion.toVersion(javaVersion)
 }
 
-kotlin {
-    compilerOptions {
-        jvmTarget = JvmTarget.fromTarget(javaVersion)
+// Kotlin 1.9.x 的标准写法：在 KotlinCompile 任务上指定 jvmTarget
+tasks.withType<KotlinCompile>().configureEach {
+    kotlinOptions {
+        jvmTarget = javaVersion
     }
 }
 
 tasks {
-    // 把 agent jar 复制到 plugin 资源里，运行时可读取
+    // 把 agent fat jar 复制进插件资源（运行时由 AgentAttachService 释放到临时目录）
     processResources {
         dependsOn(":agent:agentJar")
         from(project(":agent").tasks.named("agentJar")) {

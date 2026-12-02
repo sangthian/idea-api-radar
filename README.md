@@ -2,6 +2,8 @@
 
 IntelliJ IDEA 插件：**零代码侵入**捕获 Java 项目中的三方 HTTP 接口请求与响应，免去手动加 log/断点的麻烦。
 
+> 当前分支已适配 **IntelliJ IDEA 2023.3.2（build 233）**，使用 **JDK 17** 构建。
+
 ## 截图
 
 **Tool Window（底部面板，实时展示请求列表与详情）：**
@@ -16,67 +18,102 @@ IntelliJ IDEA 插件：**零代码侵入**捕获 Java 项目中的三方 HTTP �
 
 ```
 api-radar/
-├── plugin/   IDEA 插件（Kotlin，目标 IDEA 2026.1+）
-├── agent/    Java Agent（Java 11，ByteBuddy 拦截 HTTP 客户端）
-└── ...
+├── plugin/   IDEA 插件（Kotlin，目标 IDEA 2023.3.2+）
+├── agent/    Java Agent（Java 11 字节码，ByteBuddy 拦截 HTTP 客户端）
+└── harness/  本地拦截验证工具（不参与构建，已 gitignore）
 ```
 
-## 支持的 HTTP 客户端（路线图）
+## 支持的 HTTP 客户端
 
-- [x] Spring RestTemplate（Phase 1 - 骨架，待补 body 采集）
-- [ ] Apache HttpClient 4/5（Phase 3）
-- [ ] OkHttp（Phase 4）
-- [ ] JDK HttpClient (11+)（Phase 4）
-- [ ] Spring WebClient（Phase 4）
-- [ ] Feign（Phase 4）
+- [x] Spring RestTemplate（注入 `ClientHttpRequestInterceptor`）
+- [x] Apache HttpClient 4（拦截 `HttpRequestExecutor.execute`）
+- [x] Apache HttpClient 5（拦截 `org.apache.hc.core5.http.impl.io.HttpRequestExecutor.execute`）
+- [x] OkHttp 3/4（`OkHttpClient.Builder.build()` 注入 network interceptor）
+- [x] JDK HttpClient 11+（拦截 `jdk.internal.net.http.HttpClientImpl.send`）
+- [ ] Spring WebClient（未实现）
+- [ ] Feign（未实现）
 
 ## 构建与运行
 
 ### 前置要求
-- JDK 17+（构建插件）
-- IntelliJ IDEA 2026.1.x
 
-### 初始化 Gradle Wrapper
-首次拉取项目后，在项目根目录执行（需本机已安装 Gradle 8.x）：
+- **JDK 17**（`JAVA_HOME` 指向 JDK 17，而不是 JRE）
+- 无需预先安装 Gradle：仓库自带 Gradle Wrapper 8.7
+- 首次构建会下载 IntelliJ IDEA Community 2023.3.2 依赖（约 600 MB），请保证网络可用
 
-```bash
-gradle wrapper --gradle-version 8.11
+### Windows
+
+```bat
+set JAVA_HOME=C:\Program Files\Java\jdk-17
+gradlew.bat :plugin:buildPlugin
 ```
 
-### 构建 Agent fat jar
+### macOS / Linux
+
 ```bash
-./gradlew :agent:agentJar
+export JAVA_HOME=/path/to/jdk-17
+./gradlew :plugin:buildPlugin
 ```
 
-产物：`agent/build/libs/api-radar-agent-*-all.jar`
+产物：
 
-### 本地运行 IDEA 插件（沙箱）
+```
+plugin/build/distributions/api-radar-0.1.0.zip
+```
+
+### 安装到 IDEA 2023.3.2
+
+1. 打开 IDEA 2023.3.2：`Settings/Preferences → Plugins`
+2. 右上角齿轮 → **Install Plugin from Disk...**
+3. 选择 `plugin/build/distributions/api-radar-0.1.0.zip`
+4. 重启 IDE
+
+### 直接启动沙箱 IDE 调试（可选）
+
 ```bash
 ./gradlew :plugin:runIde
 ```
 
-### 打包插件分发文件
+该命令会用 IDEA Community 2023.3.2 启动一个带插件的沙箱实例。
+
+### 单独构建 Agent（可选）
+
 ```bash
-./gradlew :plugin:buildPlugin
+./gradlew :agent:agentJar
 ```
 
-产物：`plugin/build/distributions/api-radar-*.zip`
+产物：`agent/build/libs/api-radar-agent-0.1.0-all.jar`（构建插件时已自动打进插件资源，无需手动处理）。
 
 ## 使用方式
 
-1. 安装插件（沙箱 IDEA 或正式 IDEA 均可）
-2. 启动你的 Java 项目（JDK 21 需加 VM 参数 `-Djdk.attach.allowAttachSelf=true`）
+1. 安装插件后重启 IDEA
+2. 启动你的 Java 项目（JDK 21+ 建议加 VM 参数 `-Djdk.attach.allowAttachSelf=true`；目标进程需与 IDEA 使用同一用户运行）
 3. 菜单 **Tools → Attach API Radar**，选择目标进程
 4. 打开底部 Tool Window **API Radar**，触发业务接口调用，事件会实时出现在列表
 
 ## 通信协议
 
-Agent 与 plugin 通过本地 TCP 通信（默认端口 7777），单行 JSON：
+Agent 与 plugin 通过本地 TCP 通信（默认端口 7777，仅回环），单行 JSON：
 
 ```json
 {"id":"...","timestamp":...,"source":"RestTemplate","method":"POST","url":"...","requestHeaders":{...},"requestBody":"...","responseCode":200,"responseHeaders":{...},"responseBody":"...","duration":156,"error":null}
 ```
 
+插件建连后会下发一行 control JSON（`paused` / `maxBodyBytes` / `skipBodyOverBytes` / `includes` / `excludes`），支持运行时热更新。
+
+## 版本与兼容性说明
+
+| 项 | 值 |
+| --- | --- |
+| 目标 IDE | IntelliJ IDEA 2023.3.2（`since-build=233`，不限制上限） |
+| 构建 JDK | 17 |
+| Gradle | 8.7（Wrapper） |
+| Kotlin | 1.9.24 |
+| IntelliJ Platform Gradle Plugin | 2.1.0 |
+| Agent 字节码 | Java 11 |
+
+详细说明见 [`docs/compatibility-2023.3.2.md`](docs/compatibility-2023.3.2.md)。
+
 ## 开发说明
 
-详细架构与设计文档见 `docs/`（待补充）。
+详细架构与设计文档见 `docs/`。

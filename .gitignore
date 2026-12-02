@@ -1,4 +1,5 @@
 .gradle/
+.gradle-home/
 build/
 .intellijPlatform/
 .idea/
@@ -6,3 +7,4 @@ build/
 out/
 local.properties
 *.log
+harness/
