@@ -39,6 +39,13 @@
     ]]></description>
 
     <change-notes><![CDATA[
+        <h3>0.2.1</h3>
+        <ul>
+            <li>新增“导出为 Postman Collection (v2.1)”：工具栏 Export 下拉与右键菜单均可导出。</li>
+            <li>支持多选导出：有选中行只导出选中项，无选中则导出当前可见项。</li>
+            <li>导出内容只包含 URL、headers、请求体（不含响应体），按 host:port 分组，导入 Postman 即得 Collection。</li>
+        </ul>
+
         <h3>0.2.0</h3>
         <ul>
             <li>工具窗工具栏新增 Attach 按钮，并记住上次目标进程（选择框自动预选）。</li>

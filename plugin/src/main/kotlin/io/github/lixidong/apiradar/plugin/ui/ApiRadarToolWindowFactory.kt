@@ -28,6 +28,7 @@ import io.github.lixidong.apiradar.plugin.service.EventBus
 import io.github.lixidong.apiradar.plugin.settings.ApiRadarConfigurable
 import io.github.lixidong.apiradar.plugin.util.CurlBuilder
 import io.github.lixidong.apiradar.plugin.util.HarExporter
+import io.github.lixidong.apiradar.plugin.util.PostmanCollectionExporter
 import java.awt.BorderLayout
 import java.awt.Color
 import java.awt.Component
@@ -131,7 +132,7 @@ private class ApiRadarPanel(private val project: Project) {
             add(SlowOnlyAction())
             add(AutoScrollAction())
             addSeparator()
-            add(ExportHarAction())
+            add(ExportGroup())
             add(SettingsAction())
         }
         val toolbar = ActionManager.getInstance().createActionToolbar(
@@ -292,6 +293,9 @@ private class ApiRadarPanel(private val project: Project) {
         add(menuItem("Export Selected as HAR…") {
             exportHar(selectedEvents(), suffix = "selected")
         })
+        add(menuItem("Export Selected as Postman Collection…") {
+            exportPostman(selectedEvents(), suffix = "selected")
+        })
     }
 
     private fun menuItem(text: String, onClick: () -> Unit): javax.swing.JMenuItem =
@@ -324,6 +328,32 @@ private class ApiRadarPanel(private val project: Project) {
         val target = wrapper.file.toPath()
         Files.writeString(target, HarExporter.toHarJson(items))
         Messages.showInfoMessage(project, "已导出 ${items.size} 条到 $target", "API Radar")
+    }
+
+    private fun exportPostman(items: List<HttpEvent>, suffix: String) {
+        if (items.isEmpty()) {
+            Messages.showInfoMessage(project, "没有可导出的请求", "API Radar")
+            return
+        }
+        val descriptor = FileSaverDescriptor("Export Postman Collection", "选择保存位置", "json")
+        val dialog = FileChooserFactory.getInstance()
+            .createSaveFileDialog(descriptor, project)
+        val baseDir: java.nio.file.Path? = null
+        val wrapper = dialog.save(baseDir, "api-radar-postman-$suffix.json") ?: return
+        val target = wrapper.file.toPath()
+        Files.writeString(target, PostmanCollectionExporter.toCollection(items))
+        Messages.showInfoMessage(
+            project,
+            "已导出 ${items.size} 条到 $target\n\n" +
+                    "Postman → Import → File → 选择该 json 即可。",
+            "API Radar"
+        )
+    }
+
+    /** 工具栏导出：有选中行时只导出选中，否则导出当前过滤后可见的全部。 */
+    private fun eventsForExport(): List<HttpEvent> {
+        val selected = selectedEvents()
+        return if (selected.isNotEmpty()) selected else visibleEvents()
     }
 
     // ===== Renderer =====
@@ -423,11 +453,31 @@ private class ApiRadarPanel(private val project: Project) {
         }
     }
 
+    /** 工具栏上的导出下拉：HAR / Postman Collection。 */
+    private inner class ExportGroup : DefaultActionGroup("Export", true) {
+        init {
+            add(ExportHarAction())
+            add(ExportPostmanAction())
+        }
+    }
+
     private inner class ExportHarAction :
-        AnAction("Export HAR", "把当前过滤后可见的请求导出为 HAR 文件", AllIcons.ToolbarDecorator.Export) {
+        AnAction("Export as HAR", "把选中（或可见）的请求导出为 HAR 文件", AllIcons.ToolbarDecorator.Export) {
         override fun getActionUpdateThread() = ActionUpdateThread.EDT
         override fun actionPerformed(e: AnActionEvent) {
-            exportHar(visibleEvents(), suffix = "visible")
+            exportHar(eventsForExport(), suffix = if (table.selectedRowCount > 0) "selected" else "visible")
+        }
+    }
+
+    private inner class ExportPostmanAction :
+        AnAction(
+            "Export as Postman Collection",
+            "把选中（或可见）的请求导出为 Postman Collection v2.1（只含 URL/headers/请求体）",
+            AllIcons.ToolbarDecorator.Export
+        ) {
+        override fun getActionUpdateThread() = ActionUpdateThread.EDT
+        override fun actionPerformed(e: AnActionEvent) {
+            exportPostman(eventsForExport(), suffix = if (table.selectedRowCount > 0) "selected" else "visible")
         }
     }
 

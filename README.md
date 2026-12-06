@@ -63,14 +63,14 @@ export JAVA_HOME=/path/to/jdk-17
 产物：
 
 ```
-plugin/build/distributions/api-radar-0.2.0.zip
+plugin/build/distributions/api-radar-0.2.1.zip
 ```
 
 ### 安装到 IDEA 2023.3.2
 
 1. 打开 IDEA 2023.3.2：`Settings/Preferences → Plugins`
 2. 右上角齿轮 → **Install Plugin from Disk...**
-3. 选择 `plugin/build/distributions/api-radar-0.2.0.zip`
+3. 选择 `plugin/build/distributions/api-radar-0.2.1.zip`
 4. 重启 IDE
 
 ### 直接启动沙箱 IDE 调试（可选）
@@ -87,7 +87,7 @@ plugin/build/distributions/api-radar-0.2.0.zip
 ./gradlew :agent:agentJar
 ```
 
-产物：`agent/build/libs/api-radar-agent-0.2.0-all.jar`（构建插件时已自动打进插件资源，无需手动处理）。
+产物：`agent/build/libs/api-radar-agent-0.2.1-all.jar`（构建插件时已自动打进插件资源，无需手动处理）。
 
 ## 使用方式
 
@@ -102,6 +102,14 @@ plugin/build/distributions/api-radar-0.2.0.zip
 - **重启自动重连**：记住最后一次 Attach 的主类，应用重启（PID 变化）后自动重新注入
 - 两项都可关闭：`Settings → Tools → API Radar`
 - 从命令行/外部启动的进程：仍可用工具窗的 **Attach** 按钮手动选择
+
+### 导出到 Postman（0.2.1+）
+
+- 表格支持多选（Ctrl / Shift）；**有选中行时只导出选中项**，无选中则导出当前过滤后可见的全部
+- 右键菜单：`Export Selected as Postman Collection…`
+- 工具栏 `Export ▾`：`Export as HAR` / `Export as Postman Collection`
+- 导出内容只含 **URL、headers、请求体**（不含响应体，文件更小），按 `host:port` 分组
+- 使用：Postman → `Import` → `File` → 选择生成的 `api-radar-postman-*.json`
 
 ## 通信协议
 
