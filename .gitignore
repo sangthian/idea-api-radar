@@ -1,6 +1,7 @@
 .gradle/
 .gradle-home/
 build/
+target/
 .intellijPlatform/
 .idea/
 *.iml
