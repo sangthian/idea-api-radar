@@ -8,9 +8,16 @@
 | --- | --- | --- |
 | `GET /mock/hello` | 模拟“外部接口”，返回 JSON | 否（入站请求） |
 | `POST /mock/echo` | 模拟“外部接口”，回显请求体 | 否（入站请求） |
-| `GET /trigger/get` | 内部用 RestTemplate 调 `/mock/hello` | ✅ 采集这条出站请求 |
-| `POST /trigger/post` | 内部用 RestTemplate 调 `/mock/echo` | ✅ 采集这条出站请求 |
-| `GET /trigger/external` | 用 RestTemplate 调 `https://httpbin.org/get`（需外网） | ✅ 采集 |
+| `GET /mock/search` | 模拟“搜索接口”，回显 query 参数 | 否（入站请求） |
+| `GET /mock/users/{id}` | 模拟“用户详情”，回显 path 参数 | 否（入站请求） |
+| `POST /mock/secure` | 模拟“需要鉴权”的接口，回显鉴权头与 body | 否（入站请求） |
+| `GET /trigger/get` | 内部用 RestTemplate 调 `/mock/hello` | ✅ |
+| `GET /trigger/get-params?keyword=&page=&size=` | 带**查询参数**的 GET（URI 模板） | ✅ |
+| `GET /trigger/get-path/{id}` | 带**路径参数**的 GET | ✅ |
+| `POST /trigger/post` | JSON body 的 POST | ✅ |
+| `POST /trigger/post-auth?source=` | 带 `Authorization` / `X-Api-Key` / `X-Trace-Id` 的 POST | ✅（可看到鉴权头） |
+| `POST /trigger/post-form?username=` | **Basic Auth** + `application/x-www-form-urlencoded` 表单 POST | ✅ |
+| `GET /trigger/external` | 用 RestTemplate 调 `https://httpbin.org/get`（需外网） | ✅ |
 
 > 默认调用本机自己的 `/mock/**`，所以不需要外网也能验证。
 
@@ -38,14 +45,25 @@ java -jar target/radar-demo-1.0.0.jar
 3. 浏览器或 curl 访问：
 
    ```bash
+   # 基础 GET / POST
    curl http://127.0.0.1:8080/trigger/get
    curl -X POST http://127.0.0.1:8080/trigger/post
+
+   # 带查询参数的 GET
+   curl "http://127.0.0.1:8080/trigger/get-params?keyword=hello&page=3&size=50"
+
+   # 带路径参数的 GET
+   curl http://127.0.0.1:8080/trigger/get-path/42
+
+   # 带鉴权头的 POST（Authorization / X-Api-Key / X-Trace-Id）
+   curl -X POST "http://127.0.0.1:8080/trigger/post-auth?source=curl"
+
+   # Basic Auth + 表单 POST
+   curl -X POST "http://127.0.0.1:8080/trigger/post-form?username=bob"
    ```
 
-4. 面板里应出现两条 `RestTemplate` 事件：
-   - `GET http://127.0.0.1:8080/mock/hello?from=resttemplate-get` → 200
-   - `POST http://127.0.0.1:8080/mock/echo` → 200
-5. 点开事件可看到请求头、请求体、响应头、响应体；右键可复制 cURL / 导出 HAR。
+4. 面板里应出现对应条数的 `RestTemplate` 事件（例如 `get-params` 会显示完整 query，`post-auth` 能看到 `Authorization: Bearer ...` 和 `X-Api-Key`）。
+5. 点开事件可看到请求头、请求体、响应头、响应体；右键可复制 Headers / cURL / 导出 HAR 或 Postman Collection。
 
 ## 看不到效果时按顺序排查
 
