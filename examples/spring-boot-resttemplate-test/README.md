@@ -51,7 +51,7 @@ java -jar target/radar-demo-1.0.0.jar
 
 1. **工具窗是否在触发请求之前就打开了？** 事件只推给已注册的监听者，窗口没开时的事件会丢。
 2. **Attach 的是不是 Spring Boot 进程？** 选错成 IDEA 或 Maven 进程不会有任何数据。
-3. **插件是不是最新包？** Spring 5 的兼容修复在 `api-radar-0.1.2.zip` 里，旧包在 Spring 5 下完全抓不到。
+3. **插件是不是最新包？** Spring 5 的兼容修复在 `api-radar-0.1.3.zip` 里，旧包在 Spring 5 下完全抓不到。另外检查工具栏的 Pause Capture 是否被按下（暂停时 agent 会直接放行，不采集）。
 4. **目标 JDK 是否 ≥ 8？** Agent 字节码是 Java 8；用 JDK 8 的旧插件包会报 `UnsupportedClassVersionError`，重装最新插件即可。
 5. **端口 7777 是否被占用？** 面板显示 `Port: 0` 或没显示端口，说明监听失败（换个进程或重启 IDEA）。
 6. **是不是走了不支持的客户端？** 只有 RestTemplate / Apache HttpClient 4/5 / OkHttp / JDK HttpClient 会被采集；Feign 默认的 `HttpURLConnection`、WebClient 不会。

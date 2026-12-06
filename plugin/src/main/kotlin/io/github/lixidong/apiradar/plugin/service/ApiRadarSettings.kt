@@ -47,6 +47,9 @@ class ApiRadarSettings : PersistentStateComponent<ApiRadarSettings> {
 
     override fun loadState(state: ApiRadarSettings) {
         XmlSerializerUtil.copyBean(state, this)
+        // paused 是“当前会话”的临时开关，不跨 IDE 重启恢复：
+        // 否则上次点了暂停，下次启动后 agent 收到 paused=true，用户会以为插件坏了。
+        paused = false
     }
 
     /** 序列化为 agent 可解析的 control JSON。 */

@@ -101,6 +101,12 @@ private class ApiRadarPanel(private val project: Project) {
         foreground = Color(0xCC4B37)
     }
     private val portLabel = JLabel("Port: -")
+    private val pausedLabel = JLabel("PAUSED").apply {
+        foreground = Color(0xCC4B37)
+        font = font.deriveFont(Font.BOLD)
+        toolTipText = "采集已暂停：点击工具栏的 Pause Capture 恢复"
+        isVisible = ApiRadarSettings.getInstance().paused
+    }
 
     val root: JPanel = JPanel(BorderLayout()).apply {
         add(buildToolbar(), BorderLayout.NORTH)
@@ -132,10 +138,14 @@ private class ApiRadarPanel(private val project: Project) {
         )
         toolbar.targetComponent = table
 
+        val east = JPanel(java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 0)).apply {
+            add(pausedLabel)
+            add(portLabel)
+        }
         val container = JPanel(BorderLayout()).apply {
             add(toolbar.component, BorderLayout.WEST)
             add(searchField, BorderLayout.CENTER)
-            add(portLabel, BorderLayout.EAST)
+            add(east, BorderLayout.EAST)
             border = BorderFactory.createEmptyBorder(2, 2, 2, 4)
         }
         return container
@@ -366,6 +376,7 @@ private class ApiRadarPanel(private val project: Project) {
         override fun setSelected(e: AnActionEvent, state: Boolean) {
             val s = ApiRadarSettings.getInstance()
             s.paused = state
+            pausedLabel.isVisible = state
             service<EventBus>().broadcastControl(s.toControlJson())
         }
     }
