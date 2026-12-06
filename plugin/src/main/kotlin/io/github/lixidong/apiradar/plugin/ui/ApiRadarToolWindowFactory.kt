@@ -293,6 +293,9 @@ private class ApiRadarPanel(private val project: Project) {
         add(menuItem(ApiRadarBundle.message("menu.copyCurl")) {
             currentEvent()?.let { copyToClipboard(CurlBuilder.toCurl(it)) }
         })
+        add(menuItem(ApiRadarBundle.message("menu.copyRequestHeaders")) {
+            currentEvent()?.let { copyToClipboard(headersToText(it.requestHeaders)) }
+        })
         add(menuItem(ApiRadarBundle.message("menu.copyRequestBody")) {
             currentEvent()?.requestBody?.let(::copyToClipboard)
         })
@@ -319,6 +322,9 @@ private class ApiRadarPanel(private val project: Project) {
 
     private fun contentTypeOf(headers: Map<String, String>): String? =
         headers["Content-Type"] ?: headers["content-type"]
+
+    private fun headersToText(headers: Map<String, String>): String =
+        headers.entries.joinToString("\n") { "${it.key}: ${it.value}" }
 
     private fun formatTime(ts: Long): String {
         if (ts == 0L) return ""

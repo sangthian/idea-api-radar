@@ -63,14 +63,14 @@ export JAVA_HOME=/path/to/jdk-17
 产物：
 
 ```
-plugin/build/distributions/api-radar-0.2.2.zip
+plugin/build/distributions/api-radar-0.2.3.zip
 ```
 
 ### 安装到 IDEA 2023.3.2
 
 1. 打开 IDEA 2023.3.2：`Settings/Preferences → Plugins`
 2. 右上角齿轮 → **Install Plugin from Disk...**
-3. 选择 `plugin/build/distributions/api-radar-0.2.2.zip`
+3. 选择 `plugin/build/distributions/api-radar-0.2.3.zip`
 4. 重启 IDE
 
 ### 直接启动沙箱 IDE 调试（可选）
@@ -87,7 +87,7 @@ plugin/build/distributions/api-radar-0.2.2.zip
 ./gradlew :agent:agentJar
 ```
 
-产物：`agent/build/libs/api-radar-agent-0.2.2-all.jar`（构建插件时已自动打进插件资源，无需手动处理）。
+产物：`agent/build/libs/api-radar-agent-0.2.3-all.jar`（构建插件时已自动打进插件资源，无需手动处理）。
 
 ## 使用方式
 
