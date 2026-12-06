@@ -105,8 +105,8 @@ private class ApiRadarPanel(private val project: Project) {
     // === Detail panels ===
     private val requestHeadersTable = HeadersTable()
     private val responseHeadersTable = HeadersTable()
-    private val requestBodyPanel = BodyPanel()
-    private val responseBodyPanel = BodyPanel()
+    private val requestBodyPanel = BodyPanel(project)
+    private val responseBodyPanel = BodyPanel(project)
     private val errorArea = JTextArea().apply {
         isEditable = false; lineWrap = true; wrapStyleWord = true
         foreground = Color(0xCC4B37)

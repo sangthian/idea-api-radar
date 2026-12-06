@@ -39,6 +39,13 @@
     ]]></description>
 
     <change-notes><![CDATA[
+        <h3>0.2.4</h3>
+        <ul>
+            <li>Body 区域改用只读编辑器渲染：JSON 带语法高亮，并支持折叠/展开。</li>
+            <li>搜索命中高亮同样改为跟随 IDE 配色方案。</li>
+            <li>非 JSON 内容自动回退为纯文本编辑器。</li>
+        </ul>
+
         <h3>0.2.3</h3>
         <ul>
             <li>请求列表右键新增“复制请求 Headers”。</li>

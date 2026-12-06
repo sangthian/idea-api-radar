@@ -7,8 +7,19 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.ToggleAction
+import com.intellij.openapi.editor.Editor
+import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.colors.EditorColors
 import com.intellij.openapi.editor.colors.EditorColorsManager
+import com.intellij.openapi.editor.markup.HighlighterLayer
+import com.intellij.openapi.editor.markup.HighlighterTargetArea
+import com.intellij.openapi.editor.markup.TextAttributes
+import com.intellij.openapi.fileTypes.FileType
+import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.fileTypes.FileTypeManager
+import com.intellij.openapi.fileTypes.PlainTextFileType
+import com.intellij.openapi.project.Project
+import com.intellij.testFramework.LightVirtualFile
 import com.intellij.ui.JBColor
 import com.intellij.ui.PopupHandler
 import com.intellij.ui.SearchTextField
@@ -25,29 +36,23 @@ import javax.swing.BorderFactory
 import javax.swing.JMenuItem
 import javax.swing.JPanel
 import javax.swing.JPopupMenu
-import javax.swing.JTextArea
 import javax.swing.event.DocumentEvent
 import javax.swing.event.DocumentListener
-import javax.swing.text.DefaultHighlighter
-import javax.swing.text.Highlighter
 
 /**
  * 详情面板里展示 Request Body / Response Body 的可复用组件。
  *
- * <p>顶部工具栏：Pretty/Raw 切换 + 当前 body 内全文搜索高亮。
- * 高亮颜色取自 IDE 编辑器配色（搜索命中色），跟随深色/浅色主题，不再用刺眼的固定黄色。
+ * <p>用只读 Editor 渲染：JSON 会有语法高亮、可折叠，搜索命中用 IDE 配色方案里的
+ * 搜索背景色（深色主题下不刺眼）。非 JSON 内容回退为纯文本编辑器。
  */
-class BodyPanel : JPanel(BorderLayout()) {
+class BodyPanel(private val project: Project) : JPanel(BorderLayout()) {
 
-    private val textArea = JTextArea().apply {
-        isEditable = false
-        lineWrap = true
-        wrapStyleWord = true
-    }
+    private val editorHolder = JPanel(BorderLayout())
     private val searchField = SearchTextField().apply {
         textEditor.toolTipText = ApiRadarBundle.message("tooltip.bodySearch")
     }
 
+    private var editor: Editor? = null
     private var rawText: String = ""
     private var contentType: String? = null
     private var pretty: Boolean = ApiRadarSettings.getInstance().prettyJsonByDefault
@@ -56,7 +61,6 @@ class BodyPanel : JPanel(BorderLayout()) {
         val group = DefaultActionGroup().apply { add(PrettyToggleAction()) }
         val toolbar = ActionManager.getInstance()
             .createActionToolbar(ActionPlaces.TOOLWINDOW_CONTENT, group, true)
-        toolbar.targetComponent = textArea
 
         val top = JPanel(BorderLayout()).apply {
             add(toolbar.component, BorderLayout.WEST)
@@ -64,77 +68,106 @@ class BodyPanel : JPanel(BorderLayout()) {
             border = BorderFactory.createEmptyBorder(2, 2, 2, 2)
         }
         add(top, BorderLayout.NORTH)
-        add(JBScrollPane(textArea), BorderLayout.CENTER)
+        add(editorHolder, BorderLayout.CENTER)
 
         searchField.addDocumentListener(object : DocumentListener {
             override fun insertUpdate(e: DocumentEvent) = applyHighlight()
             override fun removeUpdate(e: DocumentEvent) = applyHighlight()
             override fun changedUpdate(e: DocumentEvent) = applyHighlight()
         })
-
-        installPopup()
     }
 
     fun show(text: String?, contentType: String?) {
         rawText = text ?: ""
         this.contentType = contentType
-        // 新选中行时，默认按全局设置决定要不要美化；切回 Pretty=true
+        // 新选中行时，默认按全局设置决定要不要美化
         pretty = ApiRadarSettings.getInstance().prettyJsonByDefault
         searchField.text = ""
         refreshText()
     }
 
     private fun refreshText() {
-        textArea.text = if (pretty && JsonPretty.looksLikeJson(contentType)) {
-            JsonPretty.prettyOrSelf(rawText)
-        } else {
-            rawText
-        }
-        textArea.caretPosition = 0
+        val isJson = JsonPretty.looksLikeJson(contentType)
+        val displayed = if (pretty && isJson) JsonPretty.prettyOrSelf(rawText) else rawText
+        rebuildEditor(displayed, isJson)
         applyHighlight()
     }
 
+    private fun rebuildEditor(text: String, json: Boolean) {
+        releaseEditor()
+        val fileType: FileType =
+            if (json) FileTypeManager.getInstance().getFileTypeByExtension("json") else PlainTextFileType.INSTANCE
+        val extension = fileType.defaultExtension.ifEmpty { "txt" }
+        val virtualFile = LightVirtualFile("api-radar-body.$extension", fileType, text)
+        val document = FileDocumentManager.getInstance().getDocument(virtualFile)
+            ?: EditorFactory.getInstance().createDocument(text)
+        val newEditor = EditorFactory.getInstance().createEditor(document, project, virtualFile, true)
+        newEditor.settings.apply {
+            isLineNumbersShown = true
+            isUseSoftWraps = true
+            isFoldingOutlineShown = true
+            additionalLinesCount = 0
+            additionalColumnsCount = 0
+        }
+        installationPopup(newEditor)
+        editor = newEditor
+        editorHolder.removeAll()
+        editorHolder.add(JBScrollPane(newEditor.component), BorderLayout.CENTER)
+        editorHolder.revalidate()
+        editorHolder.repaint()
+    }
+
+    private fun releaseEditor() {
+        val old = editor ?: return
+        editor = null
+        EditorFactory.getInstance().releaseEditor(old)
+        editorHolder.removeAll()
+    }
+
     private fun applyHighlight() {
-        textArea.highlighter.removeAllHighlights()
+        val ed = editor ?: return
+        ed.markupModel.removeAllHighlighters()
         val needle = searchField.text
         if (needle.isNullOrEmpty()) return
-        val haystack = textArea.text
+        val haystack = ed.document.text
         if (haystack.isEmpty()) return
         val lcHaystack = haystack.lowercase()
         val lcNeedle = needle.lowercase()
-        val painter = highlightPainter()
+        val attributes = TextAttributes().apply { backgroundColor = highlightColor() }
         var idx = lcHaystack.indexOf(lcNeedle)
         while (idx >= 0) {
-            try {
-                textArea.highlighter.addHighlight(idx, idx + needle.length, painter)
-            } catch (_: Exception) {}
+            ed.markupModel.addRangeHighlighter(
+                idx, idx + needle.length,
+                HighlighterLayer.SELECTION - 1,
+                attributes,
+                HighlighterTargetArea.EXACT_RANGE
+            )
             idx = lcHaystack.indexOf(lcNeedle, idx + needle.length)
         }
     }
 
     /**
      * 取 IDE 当前配色方案里的“搜索命中”背景色：
-     * 深色主题下是低饱和的暗色块，浅色主题下是浅黄/浅绿，不会像固定亮黄那样刺眼。
+     * 深色主题下是低饱和暗色块，浅色主题下是浅黄/浅绿。
      */
-    private fun highlightPainter(): Highlighter.HighlightPainter {
+    private fun highlightColor(): Color {
         val scheme = EditorColorsManager.getInstance().globalScheme
         val attrs = scheme.getAttributes(EditorColors.TEXT_SEARCH_RESULT_ATTRIBUTES)
             ?: scheme.getAttributes(EditorColors.SEARCH_RESULT_ATTRIBUTES)
-        val background = attrs?.backgroundColor ?: JBColor(Color(0xFFF2B0), Color(0x3A3A1E))
-        return DefaultHighlighter.DefaultHighlightPainter(background)
+        return attrs?.backgroundColor ?: JBColor(Color(0xFFF2B0), Color(0x3A3A1E))
     }
 
-    private fun installPopup() {
-        textArea.addMouseListener(object : PopupHandler() {
+    private fun installationPopup(ed: Editor) {
+        ed.contentComponent.addMouseListener(object : PopupHandler() {
             override fun invokePopup(comp: Component?, x: Int, y: Int) {
                 val menu = JPopupMenu()
-                val selected = textArea.selectedText
+                val selected = ed.selectionModel.selectedText
                 menu.add(JMenuItem(ApiRadarBundle.message("body.copySelection")).apply {
                     isEnabled = !selected.isNullOrEmpty()
                     addActionListener { copyToClipboard(selected) }
                 })
                 menu.add(JMenuItem(ApiRadarBundle.message("body.copyAll")).apply {
-                    addActionListener { copyToClipboard(textArea.text) }
+                    addActionListener { copyToClipboard(ed.document.text) }
                 })
                 menu.show(comp, x, y)
             }
