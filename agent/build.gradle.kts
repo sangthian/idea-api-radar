@@ -1,3 +1,5 @@
+import org.gradle.api.tasks.compile.JavaCompile
+
 plugins {
     id("java")
 }
@@ -9,9 +11,16 @@ group = pluginGroup
 version = pluginVersion
 
 java {
-    // Agent 用 Java 11，兼容更多目标项目
-    sourceCompatibility = JavaVersion.VERSION_11
-    targetCompatibility = JavaVersion.VERSION_11
+    // Agent 运行在目标业务 JVM 里：目标可能是 JDK 8（Spring Boot 2.x），
+    // 因此字节码必须是 Java 8，否则 loadAgent 会抛 UnsupportedClassVersionError。
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+// 用 --release 8 编译，保证不会误用 JDK 9+ 的 API（否则在 JDK 8 上运行会 NoSuchMethodError）。
+tasks.withType<JavaCompile>().configureEach {
+    options.release.set(8)
+    options.encoding = "UTF-8"
 }
 
 dependencies {

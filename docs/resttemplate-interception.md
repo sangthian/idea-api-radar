@@ -72,8 +72,21 @@ statusCodeValue = statusCodeCls.getMethod("value");
 | Spring 6.1.14 + JDK 17 | POST `/echo` | 1 条，201，请求体/响应体均存在 |
 | Spring 5.3.39 + JDK 17 | GET `/hello` | 1 条，200 |
 | Spring 5.3.39 + JDK 17 | POST `/echo` | 1 条，201，请求体/响应体均存在 |
+| Spring Boot 2.7.18（Spring 5.3）+ JDK 8 | GET `/mock/hello` | 1 条，200，响应体存在 |
+| Spring Boot 2.7.18（Spring 5.3）+ JDK 8 | POST `/mock/echo` | 1 条，200，请求体/响应体均存在 |
 
 修复前 Spring 6 每个请求产生 2 条事件；修复后每个请求稳定 1 条。
+最后一组是真实 Spring Boot 工程（`examples/spring-boot-resttemplate-test`）在 JDK 8 上跑出来的结果。
+
+## 3.1 JDK 8 目标进程的 Attach 兼容
+
+用 JDK 9+ 的 IDEA（JBR 17）去 attach JDK 8 进程时，`VirtualMachine.loadAgent` 会抛
+`AgentLoadException: 0`——但 agent 实际上**已经加载成功**，这是 JDK 8 与新版 attach 客户端
+返回码协议不一致导致的误报。
+
+插件里已经对这种情况做了容错：捕获到 message 为 `"0"` 的 `AgentLoadException` 时视为成功，
+避免弹出「Attach 失败」而实际功能正常。见
+[AgentAttachService.kt](../plugin/src/main/kotlin/io/github/lixidong/apiradar/plugin/service/AgentAttachService.kt)。
 
 ## 4. 已知限制
 
@@ -81,6 +94,6 @@ statusCodeValue = statusCodeCls.getMethod("value");
    大文件下载场景建议开启该阈值。
 2. **只拦截标准 `RestTemplate`**：如果业务自己继承 `RestTemplate` 并重写 `doExecute` 而不调用 super，
    则不会被拦截（正常用法不会这样）。
-3. **目标 JVM 需 JDK 11+**：agent 字节码版本为 11。
+3. **目标 JVM 需 JDK 8+**：agent 字节码版本为 8（JDK 8 + Spring Boot 2.x 已实测）。
 4. `RestTemplate` 实例在 attach 之前已经创建也没关系：`doExecute` 的 Advice 在类级别生效，
    下一次调用时仍会触发懒注入。

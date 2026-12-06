@@ -40,9 +40,11 @@ api-radar/
 
 ### 前置要求
 
-- **JDK 17**（`JAVA_HOME` 指向 JDK 17，而不是 JRE）
+- **构建用 JDK 17**（`JAVA_HOME` 指向 JDK 17，而不是 JRE）
+- **被 Attach 的业务进程支持 JDK 8+**：Agent 字节码为 Java 8，Spring Boot 2.x（Spring 5.3 + JDK 8）已实测通过
 - 无需预先安装 Gradle：仓库自带 Gradle Wrapper 8.7
 - 首次构建会下载 IntelliJ IDEA Community 2023.3.2 依赖（约 600 MB），请保证网络可用
+- 如果本机已安装 IDEA 2023.3.2，可加 `-PplatformLocalPath=<IDE安装目录>` 直接复用，避免下载
 
 ### Windows
 

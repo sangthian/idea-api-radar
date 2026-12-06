@@ -3,6 +3,7 @@ package io.github.lixidong.apiradar.plugin.service
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.diagnostic.thisLogger
+import com.sun.tools.attach.AgentLoadException
 import com.sun.tools.attach.VirtualMachine
 import com.sun.tools.attach.VirtualMachineDescriptor
 import java.io.InputStream
@@ -39,7 +40,16 @@ class AgentAttachService {
 
         val vm = VirtualMachine.attach(pid)
         try {
-            vm.loadAgent(agentJar.toAbsolutePath().toString(), args)
+            try {
+                vm.loadAgent(agentJar.toAbsolutePath().toString(), args)
+            } catch (e: AgentLoadException) {
+                // JDK 8 目标进程 + JDK 9+ 的 attach 客户端（IDEA 跑在 JBR 17 上）：
+                // agent 实际上已经加载成功，但 JDK 8 返回的协议行是 "0"，
+                // 新版客户端按 "return code: 0" 解析会误判为失败并抛出 AgentLoadException("0")。
+                // 这里把这种“成功但误报”的情况吞掉，避免弹 Attach 失败。
+                if (e.message?.trim() != "0") throw e
+                log.info("agent attached to pid=$pid (ignored JDK8 '0' agent-load code)")
+            }
             log.info("agent attached to pid=$pid")
         } finally {
             vm.detach()
