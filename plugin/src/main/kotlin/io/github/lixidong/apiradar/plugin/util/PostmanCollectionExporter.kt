@@ -22,6 +22,9 @@ object PostmanCollectionExporter {
 
     private const val SCHEMA = "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 
+    /** Collection 固定叫 API Radar，方便在 Postman 里一眼识别。 */
+    private const val DEFAULT_NAME = "API Radar"
+
     private val gson = GsonBuilder()
         .setPrettyPrinting()
         .disableHtmlEscaping()
@@ -34,34 +37,25 @@ object PostmanCollectionExporter {
         "host", "content-length", "connection", "transfer-encoding"
     )
 
-    fun toCollection(events: List<HttpEvent>, name: String = defaultName(events.size)): String {
+    fun toCollection(events: List<HttpEvent>, name: String = DEFAULT_NAME): String {
         val root = JsonObject()
         root.add("info", JsonObject().apply {
             addProperty("name", name)
-            addProperty("description", "Exported by API Radar - ${events.size} request(s)")
+            addProperty(
+                "description",
+                "Exported by API Radar - ${events.size} request(s) at ${timestamp.format(Date())}"
+            )
             addProperty("schema", SCHEMA)
         })
 
-        // 按 host 分组，保持捕获顺序
-        val folders = LinkedHashMap<String, JsonArray>()
-        for (event in events) {
-            val parsed = parseUrl(event)
-            folders.getOrPut(parsed.folder) { JsonArray() }.add(toItem(event, parsed))
-        }
-
+        // 单层平铺：Collection 下直接是请求，不再按 host 分组
         val items = JsonArray()
-        for ((host, array) in folders) {
-            items.add(JsonObject().apply {
-                addProperty("name", host)
-                add("item", array)
-            })
+        for (event in events) {
+            items.add(toItem(event, parseUrl(event)))
         }
         root.add("item", items)
         return gson.toJson(root)
     }
-
-    private fun defaultName(count: Int): String =
-        "API Radar ${timestamp.format(Date())} (${count})"
 
     private fun toItem(event: HttpEvent, parsed: ParsedUrl): JsonObject {
         val method = event.method?.uppercase() ?: "GET"
@@ -73,8 +67,12 @@ object PostmanCollectionExporter {
             toBody(event)?.let { add("body", it) }
         }
 
+        val path = parsed.path.ifEmpty { "/" }
+        // 平铺后名称里带上 host，避免不同服务的同名接口混淆
+        val display = if (parsed.host.isBlank()) path else "${parsed.displayHost}$path"
+
         return JsonObject().apply {
-            addProperty("name", "$method ${parsed.path.ifEmpty { "/" }}")
+            addProperty("name", "$method $display")
             add("request", request)
             addProperty(
                 "description",
@@ -82,6 +80,7 @@ object PostmanCollectionExporter {
                     append("source=").append(event.source ?: "unknown")
                     append(", status=").append(event.responseCode)
                     append(", duration=").append(event.duration).append("ms")
+                    append(", url=").append(parsed.absoluteUrl)
                 }
             )
         }
@@ -173,17 +172,10 @@ object PostmanCollectionExporter {
                 host = host,
                 port = uri.port,
                 path = uri.path.orEmpty(),
-                rawQuery = uri.rawQuery.orEmpty(),
-                folder = if (host.isBlank()) {
-                    "unknown-host"
-                } else if (uri.port > 0) {
-                    "$host:${uri.port}"
-                } else {
-                    host
-                }
+                rawQuery = uri.rawQuery.orEmpty()
             )
         } catch (_: Exception) {
-            ParsedUrl("", null, "", -1, "", "", "unknown-host")
+            ParsedUrl("", null, "", -1, "", "")
         }
     }
 
@@ -194,8 +186,11 @@ object PostmanCollectionExporter {
         val port: Int,
         val path: String,
         val rawQuery: String,
-        val folder: String,
     ) {
+        /** 名称中展示的 host（含非默认端口）。 */
+        val displayHost: String
+            get() = if (port > 0) "$host:$port" else host
+
         fun queryPairs(): List<Pair<String, String>> {
             if (rawQuery.isBlank()) return emptyList()
             return rawQuery.split('&').filter { it.isNotEmpty() }.map { pair ->

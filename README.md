@@ -108,7 +108,7 @@ plugin/build/distributions/api-radar-0.2.1.zip
 - 表格支持多选（Ctrl / Shift）；**有选中行时只导出选中项**，无选中则导出当前过滤后可见的全部
 - 右键菜单：`Export Selected as Postman Collection…`
 - 工具栏 `Export ▾`：`Export as HAR` / `Export as Postman Collection`
-- 导出内容只含 **URL、headers、请求体**（不含响应体，文件更小），按 `host:port` 分组
+- 导出内容只含 **URL、headers、请求体**（不含响应体，文件更小），单层平铺在 `API Radar` Collection 下，请求名形如 `POST api.example.com/v1/orders`
 - 使用：Postman → `Import` → `File` → 选择生成的 `api-radar-postman-*.json`
 
 ## 通信协议
