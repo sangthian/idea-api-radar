@@ -39,6 +39,15 @@
     ]]></description>
 
     <change-notes><![CDATA[
+        <h3>0.1.1</h3>
+        <ul>
+            <li>Support JDK 8 target JVMs (agent is now Java 8 bytecode), verified on Spring Boot 2.7 + JDK 8.</li>
+            <li>RestTemplate: capture each request once (fixed duplicate events caused by double-wrapped request factory).</li>
+            <li>RestTemplate: support Spring 5.x (fall back from HttpStatusCode to HttpStatus).</li>
+            <li>Attach: no longer hides processes whose path or main class contains "idea".</li>
+            <li>Attach: tolerate JDK 8's benign AgentLoadException("0") and add attach diagnostics to idea.log.</li>
+        </ul>
+
         <h3>0.1.0</h3>
         <ul>
             <li>Initial release.</li>
