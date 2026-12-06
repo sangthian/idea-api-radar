@@ -63,14 +63,14 @@ export JAVA_HOME=/path/to/jdk-17
 产物：
 
 ```
-plugin/build/distributions/api-radar-0.1.3.zip
+plugin/build/distributions/api-radar-0.2.0.zip
 ```
 
 ### 安装到 IDEA 2023.3.2
 
 1. 打开 IDEA 2023.3.2：`Settings/Preferences → Plugins`
 2. 右上角齿轮 → **Install Plugin from Disk...**
-3. 选择 `plugin/build/distributions/api-radar-0.1.3.zip`
+3. 选择 `plugin/build/distributions/api-radar-0.2.0.zip`
 4. 重启 IDE
 
 ### 直接启动沙箱 IDE 调试（可选）
@@ -87,14 +87,21 @@ plugin/build/distributions/api-radar-0.1.3.zip
 ./gradlew :agent:agentJar
 ```
 
-产物：`agent/build/libs/api-radar-agent-0.1.3-all.jar`（构建插件时已自动打进插件资源，无需手动处理）。
+产物：`agent/build/libs/api-radar-agent-0.2.0-all.jar`（构建插件时已自动打进插件资源，无需手动处理）。
 
 ## 使用方式
 
 1. 安装插件后重启 IDEA
 2. 启动你的 Java 项目（JDK 21+ 建议加 VM 参数 `-Djdk.attach.allowAttachSelf=true`；目标进程需与 IDEA 使用同一用户运行）
-3. 菜单 **Tools → Attach API Radar**，选择目标进程
+3. 菜单 **Tools → Attach API Radar**，选择目标进程（也可以点工具窗工具栏的 **Attach** 按钮）
 4. 打开底部 Tool Window **API Radar**，触发业务接口调用，事件会实时出现在列表
+
+### 自动 Attach（0.2.0+）
+
+- **Run/Debug 自动注入**：在 IDEA 里启动 Java 应用时，插件自动把 agent 注入到该进程，无需手动 Attach
+- **重启自动重连**：记住最后一次 Attach 的主类，应用重启（PID 变化）后自动重新注入
+- 两项都可关闭：`Settings → Tools → API Radar`
+- 从命令行/外部启动的进程：仍可用工具窗的 **Attach** 按钮手动选择
 
 ## 通信协议
 

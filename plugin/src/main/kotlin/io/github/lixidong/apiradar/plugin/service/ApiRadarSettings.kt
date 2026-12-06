@@ -43,6 +43,15 @@ class ApiRadarSettings : PersistentStateComponent<ApiRadarSettings> {
     /** ToolWindow 表格是否自动滚动到最新行。 */
     var autoScroll: Boolean = true
 
+    /** IDEA 里 Run/Debug 启动 Java 应用时，自动注入 agent。 */
+    var autoAttachOnRun: Boolean = true
+
+    /** 记住最后一次 Attach 的主类；同名进程再次出现时自动重新注入（应用重启后免手动）。 */
+    var autoReattach: Boolean = true
+
+    /** 最后一次成功 Attach 的进程主类名（用于自动重连与选择框预选）。 */
+    var lastAttachMainClass: String = ""
+
     override fun getState(): ApiRadarSettings = this
 
     override fun loadState(state: ApiRadarSettings) {

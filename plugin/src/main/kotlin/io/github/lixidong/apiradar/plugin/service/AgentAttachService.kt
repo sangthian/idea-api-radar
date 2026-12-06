@@ -29,11 +29,18 @@ class AgentAttachService {
         return VirtualMachine.list()
     }
 
+    /** 已经成功注入过的 PID（应用重启后 PID 会变，属于新目标）。 */
+    fun isAttached(pid: String): Boolean = ATTACHED_PIDS.contains(pid)
+
     /**
      * 将 agent 注入到指定 PID 的 JVM。
      * 启动参数从 [ApiRadarSettings] 读取，保证安装时与运行时一致。
      */
     fun attach(pid: String, port: Int) {
+        if (!ATTACHED_PIDS.add(pid)) {
+            log.info("pid=$pid already attached, skip")
+            return
+        }
         val agentJar = extractAgentJar()
         val args = buildAgentArgs(port)
         log.info("attaching agent ${agentJar.toAbsolutePath()} to pid=$pid args=$args")
@@ -51,9 +58,16 @@ class AgentAttachService {
                 log.info("agent attached to pid=$pid (ignored JDK8 '0' agent-load code)")
             }
             log.info("agent attached to pid=$pid")
+        } catch (e: Throwable) {
+            ATTACHED_PIDS.remove(pid)
+            throw e
         } finally {
             vm.detach()
         }
+    }
+
+    private companion object {
+        val ATTACHED_PIDS: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     }
 
     private fun buildAgentArgs(port: Int): String {

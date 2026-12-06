@@ -123,6 +123,7 @@ private class ApiRadarPanel(private val project: Project) {
     // ===== Toolbar =====
     private fun buildToolbar(): JPanel {
         val group = DefaultActionGroup().apply {
+            add(io.github.lixidong.apiradar.plugin.action.AttachAgentAction())
             add(PauseToggleAction())
             add(ClearAction())
             addSeparator()

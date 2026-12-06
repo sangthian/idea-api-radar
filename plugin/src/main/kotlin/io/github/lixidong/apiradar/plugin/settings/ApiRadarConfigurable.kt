@@ -26,6 +26,8 @@ class ApiRadarConfigurable : Configurable {
     private val excludesArea = JBTextArea(4, 40)
     private val prettyJsonCheck = javax.swing.JCheckBox("详情面板默认美化 JSON")
     private val autoScrollCheck = javax.swing.JCheckBox("自动滚动到最新行")
+    private val autoAttachOnRunCheck = javax.swing.JCheckBox("IDEA 中 Run/Debug 启动 Java 应用时自动 Attach")
+    private val autoReattachCheck = javax.swing.JCheckBox("应用重启后自动重新 Attach（记住上次目标）")
     private var rootPanel: JPanel? = null
 
     override fun getDisplayName(): String = "API Radar"
@@ -40,6 +42,8 @@ class ApiRadarConfigurable : Configurable {
             .addTooltip("duration 超过该值时表格行加粗显示")
             .addComponent(prettyJsonCheck)
             .addComponent(autoScrollCheck)
+            .addComponent(autoAttachOnRunCheck)
+            .addComponent(autoReattachCheck)
             .addLabeledComponent(JBLabel("URL 白名单 (includes，每行一条 glob，* 匹配任意):"), includesArea, 1, true)
             .addLabeledComponent(JBLabel("URL 黑名单 (excludes，每行一条 glob，* 匹配任意):"), excludesArea, 1, true)
             .addComponentFillVertically(JPanel(), 0)
@@ -58,6 +62,8 @@ class ApiRadarConfigurable : Configurable {
                 || slowThresholdField.text.trim() != s.slowThresholdMs.toString()
                 || prettyJsonCheck.isSelected != s.prettyJsonByDefault
                 || autoScrollCheck.isSelected != s.autoScroll
+                || autoAttachOnRunCheck.isSelected != s.autoAttachOnRun
+                || autoReattachCheck.isSelected != s.autoReattach
                 || textToList(includesArea.text) != s.includes
                 || textToList(excludesArea.text) != s.excludes
     }
@@ -69,6 +75,8 @@ class ApiRadarConfigurable : Configurable {
         s.slowThresholdMs = parseIntOr(slowThresholdField.text, s.slowThresholdMs)
         s.prettyJsonByDefault = prettyJsonCheck.isSelected
         s.autoScroll = autoScrollCheck.isSelected
+        s.autoAttachOnRun = autoAttachOnRunCheck.isSelected
+        s.autoReattach = autoReattachCheck.isSelected
         s.includes = textToList(includesArea.text).toMutableList()
         s.excludes = textToList(excludesArea.text).toMutableList()
 
@@ -83,6 +91,8 @@ class ApiRadarConfigurable : Configurable {
         slowThresholdField.text = s.slowThresholdMs.toString()
         prettyJsonCheck.isSelected = s.prettyJsonByDefault
         autoScrollCheck.isSelected = s.autoScroll
+        autoAttachOnRunCheck.isSelected = s.autoAttachOnRun
+        autoReattachCheck.isSelected = s.autoReattach
         includesArea.text = s.includes.joinToString("\n")
         excludesArea.text = s.excludes.joinToString("\n")
     }

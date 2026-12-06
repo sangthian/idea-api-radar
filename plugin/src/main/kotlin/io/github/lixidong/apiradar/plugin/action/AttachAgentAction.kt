@@ -1,32 +1,30 @@
 package io.github.lixidong.apiradar.plugin.action
 
+import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.thisLogger
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.ui.popup.JBPopupFactory
-import io.github.lixidong.apiradar.plugin.service.AgentAttachService
-import io.github.lixidong.apiradar.plugin.service.EventBus
 import com.sun.tools.attach.VirtualMachineDescriptor
+import io.github.lixidong.apiradar.plugin.service.AgentAttachService
+import io.github.lixidong.apiradar.plugin.service.ApiRadarSettings
+import io.github.lixidong.apiradar.plugin.service.EventBus
+import io.github.lixidong.apiradar.plugin.service.IdeProcessFilters
 
-class AttachAgentAction : AnAction() {
+/**
+ * 手动 Attach：列出业务 Java 进程，选中后注入 agent。
+ * 支持从 Tools 菜单和 API Radar 工具窗工具栏触发。
+ */
+class AttachAgentAction : AnAction(
+    "Attach",
+    "Attach API Radar agent to a running Java process",
+    AllIcons.Actions.Execute
+) {
 
     private val log = thisLogger()
-
-    private companion object {
-        /** IDEA 自身及其构建/索引辅助进程的主类前缀，选中它们没有意义。 */
-        val IDE_HELPER_PREFIXES = listOf(
-            "org.jetbrains.idea.maven.server.",
-            "org.jetbrains.jps.",
-            "org.jetbrains.kotlin.daemon.",
-            "org.gradle.",
-            "worker.org.gradle.",
-            "com.intellij.",
-            "sun.tools.jps",
-            "jdk.jcmd"
-        )
-    }
 
     override fun actionPerformed(e: AnActionEvent) {
         log.info("Attach action invoked")
@@ -38,12 +36,11 @@ class AttachAgentAction : AnAction() {
         val attachService = service<AgentAttachService>()
         val eventBus = service<EventBus>()
 
-        // 只排除 IDEA 自己和它拉起的构建/索引类 JVM，避免用户误选：
-        // Maven server、Kotlin 编译 daemon、Gradle daemon、JPS build 进程等都不是业务进程。
+        // 排除 IDEA 自己和它拉起的构建/索引类 JVM，避免误选。
         val selfPid = ProcessHandle.current().pid().toString()
         val processes = attachService.listJavaProcesses()
             .filter { it.id() != selfPid }
-            .filter { vm -> IDE_HELPER_PREFIXES.none { prefix -> vm.displayName().startsWith(prefix) } }
+            .filter { vm -> !IdeProcessFilters.isIdeHelper(vm.displayName()) }
 
         log.info("Attach candidates: " + processes.joinToString(", ") { "${it.id()}:${it.displayName()}" })
 
@@ -76,18 +73,22 @@ class AttachAgentAction : AnAction() {
         target: VirtualMachineDescriptor,
         attachService: AgentAttachService,
         eventBus: EventBus,
-        project: com.intellij.openapi.project.Project,
+        project: Project,
     ) {
         try {
             val port = if (eventBus.port == 0) eventBus.start() else eventBus.port
             log.info("Attaching agent to pid=${target.id()} port=$port (${target.displayName()})")
             attachService.attach(target.id(), port)
+            if (target.displayName().isNotBlank()) {
+                // 记住目标，应用重启后 AutoAttachService 会自动重新注入
+                ApiRadarSettings.getInstance().lastAttachMainClass = target.displayName()
+            }
             log.info("Attach finished for pid=${target.id()}")
             Messages.showInfoMessage(
                 project,
                 "已注入 Agent 到 PID ${target.id()}\n上报端口: $port\n\n" +
                         "现在去触发业务里的 RestTemplate 请求，事件会出现在底部 API Radar 面板。\n" +
-                        "也可在 Settings → Tools → API Radar 调整阈值与 URL 过滤。",
+                        "下次同名进程启动时会自动 Attach（可在 Settings → Tools → API Radar 关闭）。",
                 "API Radar"
             )
         } catch (e: Exception) {

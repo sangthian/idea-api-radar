@@ -65,6 +65,6 @@ set JAVA_HOME=C:\Program Files\Java\jdk-17
 gradlew.bat :plugin:buildPlugin
 ```
 
-产物：`plugin/build/distributions/api-radar-0.1.3.zip`
+产物：`plugin/build/distributions/api-radar-0.2.0.zip`
 
 安装：IDEA 2023.3.2 → `Settings → Plugins → ⚙ → Install Plugin from Disk...` → 选择 zip → 重启。
