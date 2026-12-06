@@ -39,6 +39,12 @@
     ]]></description>
 
     <change-notes><![CDATA[
+        <h3>0.2.2</h3>
+        <ul>
+            <li>界面汉化：工具栏、表格表头、页签、右键菜单、设置页、对话框全部改为跟随 IDE 语言（中文语言包下显示中文）。</li>
+            <li>保留 Attach、Headers、Body、URL、JSON、HAR、Postman 等开发常用术语不翻译。</li>
+        </ul>
+
         <h3>0.2.1</h3>
         <ul>
             <li>新增“导出为 Postman Collection (v2.1)”：工具栏 Export 下拉与右键菜单均可导出。</li>

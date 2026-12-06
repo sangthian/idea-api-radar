@@ -9,6 +9,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.sun.tools.attach.VirtualMachineDescriptor
+import io.github.lixidong.apiradar.plugin.ApiRadarBundle
 import io.github.lixidong.apiradar.plugin.service.AgentAttachService
 import io.github.lixidong.apiradar.plugin.service.ApiRadarSettings
 import io.github.lixidong.apiradar.plugin.service.EventBus
@@ -19,8 +20,8 @@ import io.github.lixidong.apiradar.plugin.service.IdeProcessFilters
  * 支持从 Tools 菜单和 API Radar 工具窗工具栏触发。
  */
 class AttachAgentAction : AnAction(
-    "Attach",
-    "Attach API Radar agent to a running Java process",
+    ApiRadarBundle.message("action.attach"),
+    ApiRadarBundle.message("action.attach.description"),
     AllIcons.Actions.Execute
 ) {
 
@@ -47,8 +48,7 @@ class AttachAgentAction : AnAction(
         if (processes.isEmpty()) {
             Messages.showWarningDialog(
                 project,
-                "未发现可附加的 Java 进程。\n" +
-                        "请确认目标进程已启动，且与 IDEA 使用同一 Windows 用户运行。",
+                ApiRadarBundle.message("attach.noProcesses"),
                 "API Radar"
             )
             return
@@ -58,7 +58,7 @@ class AttachAgentAction : AnAction(
 
         JBPopupFactory.getInstance()
             .createPopupChooserBuilder(labels)
-            .setTitle("选择目标 Java 进程")
+            .setTitle(ApiRadarBundle.message("attach.chooseProcess"))
             .setItemChosenCallback { selected ->
                 val idx = labels.indexOf(selected)
                 if (idx < 0) return@setItemChosenCallback
@@ -86,20 +86,14 @@ class AttachAgentAction : AnAction(
             log.info("Attach finished for pid=${target.id()}")
             Messages.showInfoMessage(
                 project,
-                "已注入 Agent 到 PID ${target.id()}\n上报端口: $port\n\n" +
-                        "现在去触发业务里的 RestTemplate 请求，事件会出现在底部 API Radar 面板。\n" +
-                        "下次同名进程启动时会自动 Attach（可在 Settings → Tools → API Radar 关闭）。",
+                ApiRadarBundle.message("attach.success", target.id(), port),
                 "API Radar"
             )
         } catch (e: Exception) {
             log.error("Attach failed for pid=${target.id()}", e)
             Messages.showErrorDialog(
                 project,
-                "Attach 失败: ${e.message}\n\n" +
-                        "排查建议：\n" +
-                        "1) 目标进程与 IDEA 需同一 Windows 用户启动\n" +
-                        "2) 目标若是 JDK 8，插件需为最新版本（agent 字节码 Java 8）\n" +
-                        "3) 详见 Help → Show Log in Explorer 中的 idea.log",
+                ApiRadarBundle.message("attach.failed", e.message ?: ""),
                 "API Radar"
             )
         }

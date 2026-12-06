@@ -9,6 +9,7 @@ import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.ToggleAction
 import com.intellij.ui.SearchTextField
 import com.intellij.ui.components.JBScrollPane
+import io.github.lixidong.apiradar.plugin.ApiRadarBundle
 import io.github.lixidong.apiradar.plugin.service.ApiRadarSettings
 import io.github.lixidong.apiradar.plugin.util.JsonPretty
 import java.awt.BorderLayout
@@ -33,7 +34,7 @@ class BodyPanel : JPanel(BorderLayout()) {
         wrapStyleWord = true
     }
     private val searchField = SearchTextField().apply {
-        textEditor.toolTipText = "在当前 body 内搜索（实时高亮）"
+        textEditor.toolTipText = ApiRadarBundle.message("tooltip.bodySearch")
     }
     private val highlighter = DefaultHighlighter.DefaultHighlightPainter(Color(255, 230, 80, 160))
 
@@ -99,7 +100,9 @@ class BodyPanel : JPanel(BorderLayout()) {
     }
 
     private inner class PrettyToggleAction : ToggleAction(
-        "Pretty JSON", "在原文与格式化 JSON 之间切换", AllIcons.Actions.PrettyPrint
+        ApiRadarBundle.message("action.prettyJson"),
+        ApiRadarBundle.message("action.prettyJson.description"),
+        AllIcons.Actions.PrettyPrint
     ) {
         override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
         override fun isSelected(e: AnActionEvent): Boolean = pretty

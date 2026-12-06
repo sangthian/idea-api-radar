@@ -22,6 +22,7 @@ import com.intellij.ui.PopupHandler
 import com.intellij.ui.SearchTextField
 import com.intellij.ui.content.ContentFactory
 import com.intellij.ui.table.JBTable
+import io.github.lixidong.apiradar.plugin.ApiRadarBundle
 import io.github.lixidong.apiradar.plugin.model.HttpEvent
 import io.github.lixidong.apiradar.plugin.service.ApiRadarSettings
 import io.github.lixidong.apiradar.plugin.service.EventBus
@@ -54,7 +55,9 @@ import javax.swing.table.TableRowSorter
 class ApiRadarToolWindowFactory : ToolWindowFactory {
     override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
         val panel = ApiRadarPanel(project)
-        val content = ContentFactory.getInstance().createContent(panel.root, "Requests", false)
+        val content = ContentFactory.getInstance().createContent(
+            panel.root, ApiRadarBundle.message("toolwindow.content.title"), false
+        )
         toolWindow.contentManager.addContent(content)
     }
 }
@@ -65,7 +68,7 @@ private class ApiRadarPanel(private val project: Project) {
 
     // === Filter state ===
     private val searchField = SearchTextField().apply {
-        textEditor.toolTipText = "按 URL / Method / Status 过滤（不区分大小写）"
+        textEditor.toolTipText = ApiRadarBundle.message("tooltip.search")
     }
     private var showOnlyErrors = false
     private var showOnlySlow = false
@@ -81,7 +84,14 @@ private class ApiRadarPanel(private val project: Project) {
     }
 
     private val tableModel = ReadOnlyTableModel(
-        arrayOf("Time", "Method", "URL", "Status", "Duration(ms)", "Source")
+        arrayOf(
+            ApiRadarBundle.message("column.time"),
+            ApiRadarBundle.message("column.method"),
+            ApiRadarBundle.message("column.url"),
+            ApiRadarBundle.message("column.status"),
+            ApiRadarBundle.message("column.duration"),
+            ApiRadarBundle.message("column.source")
+        )
     )
     private val rowSorter = TableRowSorter(tableModel)
     private val table = JBTable(tableModel).apply {
@@ -101,11 +111,11 @@ private class ApiRadarPanel(private val project: Project) {
         isEditable = false; lineWrap = true; wrapStyleWord = true
         foreground = Color(0xCC4B37)
     }
-    private val portLabel = JLabel("Port: -")
-    private val pausedLabel = JLabel("PAUSED").apply {
+    private val portLabel = JLabel(ApiRadarBundle.message("label.port", "-"))
+    private val pausedLabel = JLabel(ApiRadarBundle.message("label.paused")).apply {
         foreground = Color(0xCC4B37)
         font = font.deriveFont(Font.BOLD)
-        toolTipText = "采集已暂停：点击工具栏的 Pause Capture 恢复"
+        toolTipText = ApiRadarBundle.message("tooltip.paused")
         isVisible = ApiRadarSettings.getInstance().paused
     }
 
@@ -189,17 +199,17 @@ private class ApiRadarPanel(private val project: Project) {
     }
 
     private fun buildDetailTabs(): JTabbedPane = JTabbedPane().apply {
-        addTab("Request Headers", JScrollPane(requestHeadersTable))
-        addTab("Request Body", requestBodyPanel)
-        addTab("Response Headers", JScrollPane(responseHeadersTable))
-        addTab("Response Body", responseBodyPanel)
-        addTab("Error", JScrollPane(errorArea))
+        addTab(ApiRadarBundle.message("tab.requestHeaders"), JScrollPane(requestHeadersTable))
+        addTab(ApiRadarBundle.message("tab.requestBody"), requestBodyPanel)
+        addTab(ApiRadarBundle.message("tab.responseHeaders"), JScrollPane(responseHeadersTable))
+        addTab(ApiRadarBundle.message("tab.responseBody"), responseBodyPanel)
+        addTab(ApiRadarBundle.message("tab.error"), JScrollPane(errorArea))
     }
 
     private fun startListening() {
         val bus = service<EventBus>()
         val port = if (bus.port == 0) bus.start() else bus.port
-        portLabel.text = "Port: $port  "
+        portLabel.text = ApiRadarBundle.message("label.port", port) + "  "
 
         bus.addListener { event ->
             ApplicationManager.getApplication().invokeLater {
@@ -277,23 +287,23 @@ private class ApiRadarPanel(private val project: Project) {
     }
 
     private fun buildContextMenu(): JPopupMenu = JPopupMenu().apply {
-        add(menuItem("Copy URL") {
+        add(menuItem(ApiRadarBundle.message("menu.copyUrl")) {
             currentEvent()?.url?.let(::copyToClipboard)
         })
-        add(menuItem("Copy as cURL") {
+        add(menuItem(ApiRadarBundle.message("menu.copyCurl")) {
             currentEvent()?.let { copyToClipboard(CurlBuilder.toCurl(it)) }
         })
-        add(menuItem("Copy Request Body") {
+        add(menuItem(ApiRadarBundle.message("menu.copyRequestBody")) {
             currentEvent()?.requestBody?.let(::copyToClipboard)
         })
-        add(menuItem("Copy Response Body") {
+        add(menuItem(ApiRadarBundle.message("menu.copyResponseBody")) {
             currentEvent()?.responseBody?.let(::copyToClipboard)
         })
         addSeparator()
-        add(menuItem("Export Selected as HAR…") {
+        add(menuItem(ApiRadarBundle.message("menu.exportHar")) {
             exportHar(selectedEvents(), suffix = "selected")
         })
-        add(menuItem("Export Selected as Postman Collection…") {
+        add(menuItem(ApiRadarBundle.message("menu.exportPostman")) {
             exportPostman(selectedEvents(), suffix = "selected")
         })
     }
@@ -317,25 +327,37 @@ private class ApiRadarPanel(private val project: Project) {
 
     private fun exportHar(items: List<HttpEvent>, suffix: String) {
         if (items.isEmpty()) {
-            Messages.showInfoMessage(project, "没有可导出的请求", "API Radar")
+            Messages.showInfoMessage(project, ApiRadarBundle.message("dialog.noExportable"), "API Radar")
             return
         }
-        val descriptor = FileSaverDescriptor("Export HAR", "选择保存位置", "har")
+        val descriptor = FileSaverDescriptor(
+            ApiRadarBundle.message("dialog.exportHar.title"),
+            ApiRadarBundle.message("dialog.save.description"),
+            "har"
+        )
         val dialog = FileChooserFactory.getInstance()
             .createSaveFileDialog(descriptor, project)
         val baseDir: java.nio.file.Path? = null
         val wrapper = dialog.save(baseDir, "api-radar-$suffix.har") ?: return
         val target = wrapper.file.toPath()
         Files.writeString(target, HarExporter.toHarJson(items))
-        Messages.showInfoMessage(project, "已导出 ${items.size} 条到 $target", "API Radar")
+        Messages.showInfoMessage(
+            project,
+            ApiRadarBundle.message("dialog.exported", items.size, target.toString()),
+            "API Radar"
+        )
     }
 
     private fun exportPostman(items: List<HttpEvent>, suffix: String) {
         if (items.isEmpty()) {
-            Messages.showInfoMessage(project, "没有可导出的请求", "API Radar")
+            Messages.showInfoMessage(project, ApiRadarBundle.message("dialog.noExportable"), "API Radar")
             return
         }
-        val descriptor = FileSaverDescriptor("Export Postman Collection", "选择保存位置", "json")
+        val descriptor = FileSaverDescriptor(
+            ApiRadarBundle.message("dialog.exportPostman.title"),
+            ApiRadarBundle.message("dialog.save.description"),
+            "json"
+        )
         val dialog = FileChooserFactory.getInstance()
             .createSaveFileDialog(descriptor, project)
         val baseDir: java.nio.file.Path? = null
@@ -344,8 +366,8 @@ private class ApiRadarPanel(private val project: Project) {
         Files.writeString(target, PostmanCollectionExporter.toCollection(items))
         Messages.showInfoMessage(
             project,
-            "已导出 ${items.size} 条到 $target\n\n" +
-                    "Postman → Import → File → 选择该 json 即可。",
+            ApiRadarBundle.message("dialog.exported", items.size, target.toString()) +
+                    "\n\n" + ApiRadarBundle.message("dialog.postmanHint"),
             "API Radar"
         )
     }
@@ -401,7 +423,11 @@ private class ApiRadarPanel(private val project: Project) {
 
     // ===== Actions =====
     private inner class PauseToggleAction :
-        ToggleAction("Pause Capture", "暂停/恢复 API 采集", AllIcons.Actions.Pause) {
+        ToggleAction(
+            ApiRadarBundle.message("action.pause"),
+            ApiRadarBundle.message("action.pause.description"),
+            AllIcons.Actions.Pause
+        ) {
         override fun getActionUpdateThread() = ActionUpdateThread.EDT
         override fun isSelected(e: AnActionEvent) = ApiRadarSettings.getInstance().paused
         override fun setSelected(e: AnActionEvent, state: Boolean) {
@@ -413,7 +439,11 @@ private class ApiRadarPanel(private val project: Project) {
     }
 
     private inner class ClearAction :
-        AnAction("Clear", "清空已捕获的请求记录", AllIcons.Actions.GC) {
+        AnAction(
+            ApiRadarBundle.message("action.clear"),
+            ApiRadarBundle.message("action.clear.description"),
+            AllIcons.Actions.GC
+        ) {
         override fun getActionUpdateThread() = ActionUpdateThread.EDT
         override fun actionPerformed(e: AnActionEvent) {
             events.clear()
@@ -427,7 +457,11 @@ private class ApiRadarPanel(private val project: Project) {
     }
 
     private inner class ErrorsOnlyAction :
-        ToggleAction("Errors Only", "只显示 4xx/5xx 或异常的请求", AllIcons.General.Error) {
+        ToggleAction(
+            ApiRadarBundle.message("action.errorsOnly"),
+            ApiRadarBundle.message("action.errorsOnly.description"),
+            AllIcons.General.Error
+        ) {
         override fun getActionUpdateThread() = ActionUpdateThread.EDT
         override fun isSelected(e: AnActionEvent) = showOnlyErrors
         override fun setSelected(e: AnActionEvent, state: Boolean) {
@@ -436,7 +470,11 @@ private class ApiRadarPanel(private val project: Project) {
     }
 
     private inner class SlowOnlyAction :
-        ToggleAction("Slow Only", "只显示超过慢请求阈值的请求", AllIcons.Actions.Profile) {
+        ToggleAction(
+            ApiRadarBundle.message("action.slowOnly"),
+            ApiRadarBundle.message("action.slowOnly.description"),
+            AllIcons.Actions.Profile
+        ) {
         override fun getActionUpdateThread() = ActionUpdateThread.EDT
         override fun isSelected(e: AnActionEvent) = showOnlySlow
         override fun setSelected(e: AnActionEvent, state: Boolean) {
@@ -445,7 +483,11 @@ private class ApiRadarPanel(private val project: Project) {
     }
 
     private inner class AutoScrollAction :
-        ToggleAction("Auto Scroll", "新请求到达时自动滚动到底部", AllIcons.RunConfigurations.Scroll_down) {
+        ToggleAction(
+            ApiRadarBundle.message("action.autoScroll"),
+            ApiRadarBundle.message("action.autoScroll.description"),
+            AllIcons.RunConfigurations.Scroll_down
+        ) {
         override fun getActionUpdateThread() = ActionUpdateThread.EDT
         override fun isSelected(e: AnActionEvent) = ApiRadarSettings.getInstance().autoScroll
         override fun setSelected(e: AnActionEvent, state: Boolean) {
@@ -454,7 +496,7 @@ private class ApiRadarPanel(private val project: Project) {
     }
 
     /** 工具栏上的导出下拉：HAR / Postman Collection。 */
-    private inner class ExportGroup : DefaultActionGroup("Export", true) {
+    private inner class ExportGroup : DefaultActionGroup(ApiRadarBundle.message("action.export"), true) {
         init {
             add(ExportHarAction())
             add(ExportPostmanAction())
@@ -462,7 +504,11 @@ private class ApiRadarPanel(private val project: Project) {
     }
 
     private inner class ExportHarAction :
-        AnAction("Export as HAR", "把选中（或可见）的请求导出为 HAR 文件", AllIcons.ToolbarDecorator.Export) {
+        AnAction(
+            ApiRadarBundle.message("action.exportHar"),
+            ApiRadarBundle.message("action.exportHar.description"),
+            AllIcons.ToolbarDecorator.Export
+        ) {
         override fun getActionUpdateThread() = ActionUpdateThread.EDT
         override fun actionPerformed(e: AnActionEvent) {
             exportHar(eventsForExport(), suffix = if (table.selectedRowCount > 0) "selected" else "visible")
@@ -471,8 +517,8 @@ private class ApiRadarPanel(private val project: Project) {
 
     private inner class ExportPostmanAction :
         AnAction(
-            "Export as Postman Collection",
-            "把选中（或可见）的请求导出为 Postman Collection v2.1（只含 URL/headers/请求体）",
+            ApiRadarBundle.message("action.exportPostman"),
+            ApiRadarBundle.message("action.exportPostman.description"),
             AllIcons.ToolbarDecorator.Export
         ) {
         override fun getActionUpdateThread() = ActionUpdateThread.EDT
@@ -482,7 +528,11 @@ private class ApiRadarPanel(private val project: Project) {
     }
 
     private inner class SettingsAction :
-        AnAction("Settings", "打开 API Radar 配置", AllIcons.General.Settings) {
+        AnAction(
+            ApiRadarBundle.message("action.settings"),
+            ApiRadarBundle.message("action.settings.description"),
+            AllIcons.General.Settings
+        ) {
         override fun getActionUpdateThread() = ActionUpdateThread.EDT
         override fun actionPerformed(e: AnActionEvent) {
             ShowSettingsUtil.getInstance().showSettingsDialog(project, ApiRadarConfigurable::class.java)

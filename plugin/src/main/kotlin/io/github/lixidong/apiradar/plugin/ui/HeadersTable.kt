@@ -1,6 +1,7 @@
 package io.github.lixidong.apiradar.plugin.ui
 
 import com.intellij.ui.table.JBTable
+import io.github.lixidong.apiradar.plugin.ApiRadarBundle
 import javax.swing.table.DefaultTableModel
 
 /**
@@ -8,7 +9,12 @@ import javax.swing.table.DefaultTableModel
  */
 class HeadersTable : JBTable() {
 
-    private val model = object : DefaultTableModel(arrayOf<Any>("Name", "Value"), 0) {
+    private val model = object : DefaultTableModel(
+        arrayOf<Any>(
+            ApiRadarBundle.message("headers.name"),
+            ApiRadarBundle.message("headers.value")
+        ), 0
+    ) {
         override fun isCellEditable(row: Int, column: Int): Boolean = false
     }
 

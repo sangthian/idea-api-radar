@@ -7,6 +7,7 @@ import com.intellij.ui.components.JBTextArea
 import com.intellij.ui.components.JBTextField
 import com.intellij.util.ui.FormBuilder
 import com.intellij.util.ui.JBUI
+import io.github.lixidong.apiradar.plugin.ApiRadarBundle
 import io.github.lixidong.apiradar.plugin.service.ApiRadarSettings
 import io.github.lixidong.apiradar.plugin.service.EventBus
 import javax.swing.JComponent
@@ -24,28 +25,28 @@ class ApiRadarConfigurable : Configurable {
     private val slowThresholdField = JBTextField()
     private val includesArea = JBTextArea(4, 40)
     private val excludesArea = JBTextArea(4, 40)
-    private val prettyJsonCheck = javax.swing.JCheckBox("详情面板默认美化 JSON")
-    private val autoScrollCheck = javax.swing.JCheckBox("自动滚动到最新行")
-    private val autoAttachOnRunCheck = javax.swing.JCheckBox("IDEA 中 Run/Debug 启动 Java 应用时自动 Attach")
-    private val autoReattachCheck = javax.swing.JCheckBox("应用重启后自动重新 Attach（记住上次目标）")
+    private val prettyJsonCheck = javax.swing.JCheckBox(ApiRadarBundle.message("settings.prettyJson"))
+    private val autoScrollCheck = javax.swing.JCheckBox(ApiRadarBundle.message("settings.autoScroll"))
+    private val autoAttachOnRunCheck = javax.swing.JCheckBox(ApiRadarBundle.message("settings.autoAttach"))
+    private val autoReattachCheck = javax.swing.JCheckBox(ApiRadarBundle.message("settings.autoReattach"))
     private var rootPanel: JPanel? = null
 
     override fun getDisplayName(): String = "API Radar"
 
     override fun createComponent(): JComponent {
         val panel = FormBuilder.createFormBuilder()
-            .addLabeledComponent(JBLabel("单 body 最大采集字节 (maxBodyBytes):"), maxBodyBytesField, 1, false)
-            .addTooltip("超过该值的请求/响应 body 仅保留前 N 字节，并标记 [TRUNCATED]")
-            .addLabeledComponent(JBLabel("跳过 body 阈值 (skipBodyOverBytes):"), skipBodyOverBytesField, 1, false)
-            .addTooltip("响应 Content-Length 超过该值则完全不读 body。填 0 表示不跳过。")
-            .addLabeledComponent(JBLabel("慢请求阈值 (ms):"), slowThresholdField, 1, false)
-            .addTooltip("duration 超过该值时表格行加粗显示")
+            .addLabeledComponent(JBLabel(ApiRadarBundle.message("settings.maxBody")), maxBodyBytesField, 1, false)
+            .addTooltip(ApiRadarBundle.message("settings.tooltip.maxBody"))
+            .addLabeledComponent(JBLabel(ApiRadarBundle.message("settings.skipBody")), skipBodyOverBytesField, 1, false)
+            .addTooltip(ApiRadarBundle.message("settings.tooltip.skipBody"))
+            .addLabeledComponent(JBLabel(ApiRadarBundle.message("settings.slowThreshold")), slowThresholdField, 1, false)
+            .addTooltip(ApiRadarBundle.message("settings.tooltip.slow"))
             .addComponent(prettyJsonCheck)
             .addComponent(autoScrollCheck)
             .addComponent(autoAttachOnRunCheck)
             .addComponent(autoReattachCheck)
-            .addLabeledComponent(JBLabel("URL 白名单 (includes，每行一条 glob，* 匹配任意):"), includesArea, 1, true)
-            .addLabeledComponent(JBLabel("URL 黑名单 (excludes，每行一条 glob，* 匹配任意):"), excludesArea, 1, true)
+            .addLabeledComponent(JBLabel(ApiRadarBundle.message("settings.includes")), includesArea, 1, true)
+            .addLabeledComponent(JBLabel(ApiRadarBundle.message("settings.excludes")), excludesArea, 1, true)
             .addComponentFillVertically(JPanel(), 0)
             .panel
 
